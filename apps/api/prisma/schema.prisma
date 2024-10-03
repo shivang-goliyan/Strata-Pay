@@ -1,0 +1,327 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum IsolationMode {
+  SHARED
+  DEDICATED
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  CHURNED
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  TENANT_ADMIN
+  MEMBER
+}
+
+enum PlanTier {
+  FREE
+  STARTER
+  PRO
+  ENTERPRISE
+}
+
+enum PlanInterval {
+  MONTHLY
+  ANNUAL
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  TRIALING
+}
+
+enum TransitionState {
+  PENDING
+  MIGRATING
+  COMPLETED
+  FAILED
+  ROLLED_BACK
+}
+
+enum InvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  UNCOLLECTIBLE
+}
+
+enum DeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+  DEAD_LETTER
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+enum ActorType {
+  USER
+  API_KEY
+  SYSTEM
+  STRIPE_WEBHOOK
+}
+
+model Tenant {
+  id               String        @id @default(cuid())
+  name             String
+  slug             String        @unique
+  isolationMode    IsolationMode @default(SHARED)
+  schemaName       String?
+  stripeCustomerId String?       @unique
+  status           TenantStatus  @default(ACTIVE)
+  settings         Json          @default("{}")
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  users              User[]
+  subscriptions      Subscription[]
+  apiKeys            ApiKey[]
+  webhookEndpoints   WebhookEndpoint[]
+  auditLogs          AuditLog[]
+  invoices           Invoice[]
+  magicLinks         MagicLink[]
+
+  @@index([status])
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String
+  passwordHash String?
+  tenantId     String
+  role         UserRole  @default(MEMBER)
+  permissions  Json      @default("[]")
+  lastLoginAt  DateTime?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+  apiKeys       ApiKey[]       @relation("CreatedApiKeys")
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@index([role])
+}
+
+model Plan {
+  id            String       @id @default(cuid())
+  name          String
+  tier          PlanTier     @unique
+  stripePriceId String?      @unique
+  priceMonthly  Decimal
+  interval      PlanInterval @default(MONTHLY)
+  features      Json
+  maxUsers      Int          @default(5)
+  maxApiKeys    Int          @default(3)
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  subscriptions     Subscription[]
+  transitionsFrom   PlanTransition[] @relation("FromPlan")
+  transitionsTo     PlanTransition[] @relation("ToPlan")
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  tenantId             String
+  planId               String
+  stripeSubscriptionId String?            @unique
+  status               SubscriptionStatus
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan        Plan             @relation(fields: [planId], references: [id])
+  transitions PlanTransition[]
+  invoices    Invoice[]
+
+  @@index([tenantId])
+  @@index([status])
+}
+
+model PlanTransition {
+  id                 String          @id @default(cuid())
+  subscriptionId     String
+  fromPlanId         String
+  toPlanId           String
+  state              TransitionState
+  creditAmount       Decimal
+  chargeAmount       Decimal
+  netAmount          Decimal
+  prorationTimestamp DateTime
+  stripeInvoiceId    String?
+  error              String?
+  initiatedBy        String
+  completedAt        DateTime?
+  createdAt          DateTime        @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+  fromPlan     Plan         @relation("FromPlan", fields: [fromPlanId], references: [id])
+  toPlan       Plan         @relation("ToPlan", fields: [toPlanId], references: [id])
+
+  @@index([subscriptionId])
+  @@index([state])
+  @@index([subscriptionId, state])
+}
+
+model Invoice {
+  id               String        @id @default(cuid())
+  tenantId         String
+  subscriptionId   String?
+  stripeInvoiceId  String        @unique
+  amount           Decimal
+  currency         String        @default("usd")
+  status           InvoiceStatus
+  invoiceUrl       String?
+  paidAt           DateTime?
+  createdAt        DateTime      @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+}
+
+model ApiKey {
+  id          String    @id @default(cuid())
+  tenantId    String
+  createdBy   String
+  name        String
+  keyHash     String
+  prefix      String
+  lastFour    String
+  permissions Json
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  isRevoked   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creator User   @relation("CreatedApiKeys", fields: [createdBy], references: [id])
+
+  @@index([tenantId])
+  @@index([prefix])
+  @@index([tenantId, isRevoked])
+}
+
+model RefreshToken {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String
+  expiresAt  DateTime
+  isUsed     Boolean   @default(false)
+  replacedBy String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([userId, isUsed])
+}
+
+model MagicLink {
+  id        String    @id @default(cuid())
+  email     String
+  tenantId  String
+  tokenHash String
+  role      UserRole
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([email, tenantId])
+}
+
+model WebhookEndpoint {
+  id        String   @id @default(cuid())
+  tenantId  String
+  url       String
+  events    Json
+  secret    String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([tenantId])
+  @@index([tenantId, isActive])
+}
+
+model WebhookDelivery {
+  id            String         @id @default(cuid())
+  endpointId    String
+  event         String
+  payload       Json
+  status        DeliveryStatus
+  httpStatus    Int?
+  attempts      Int            @default(0)
+  lastAttemptAt DateTime?
+  nextRetryAt   DateTime?
+  response      String?
+  createdAt     DateTime       @default(now())
+
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId])
+  @@index([status])
+  @@index([endpointId, status])
+  @@index([nextRetryAt])
+}
+
+model AuditLog {
+  id         String      @id @default(cuid())
+  tenantId   String
+  actorId    String?
+  actorType  ActorType
+  action     AuditAction
+  entityType String
+  entityId   String
+  oldValues  Json?
+  newValues  Json?
+  metadata   Json        @default("{}")
+  timestamp  DateTime
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, timestamp])
+  @@index([tenantId, entityType])
+  @@index([tenantId, actorId])
+}
+
+model ProcessedStripeEvent {
+  id          String   @id
+  eventType   String
+  processedAt DateTime @default(now())
+}
