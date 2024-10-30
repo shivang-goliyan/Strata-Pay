@@ -40,4 +40,14 @@ export class AppConfigService {
   get isProduction(): boolean {
     return this.nodeEnv === 'production';
   }
+
+  get redisHost(): string {
+    const url = new URL(this.redisUrl);
+    return url.hostname;
+  }
+
+  get redisPort(): number {
+    const url = new URL(this.redisUrl);
+    return parseInt(url.port || '6379', 10);
+  }
 }
