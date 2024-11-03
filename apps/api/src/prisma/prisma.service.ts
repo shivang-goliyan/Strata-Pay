@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { tenantStore } from '../tenancy/tenant-context.store';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -9,5 +10,14 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   async onModuleDestroy() {
     await this.$disconnect();
+  }
+
+  /**
+   * Returns the tenant-scoped transaction client when inside a tenant context,
+   * falls back to the base client for unscoped operations.
+   */
+  get $tenant(): PrismaClient {
+    const store = tenantStore.getStore();
+    return (store?.prisma as PrismaClient) ?? this;
   }
 }
