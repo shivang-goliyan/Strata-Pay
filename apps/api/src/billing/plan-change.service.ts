@@ -1,4 +1,5 @@
 import { Injectable, HttpStatus, Logger } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import Decimal from 'decimal.js';
 import { PrismaService } from '../prisma/prisma.service';
 import { StripeService } from './stripe.service';
@@ -12,6 +13,7 @@ export class PlanChangeService {
   constructor(
     private prisma: PrismaService,
     private stripe: StripeService,
+    private events: EventEmitter2,
   ) {}
 
   async preview(tenantId: string, targetPlanId: string) {
@@ -155,7 +157,15 @@ export class PlanChangeService {
       data: { state: 'COMPLETED', completedAt: new Date() },
     });
 
-    // TODO: emit subscription.changed event to tenant webhook endpoints
+    this.events.emit('plan.changed', {
+      tenantId,
+      data: {
+        subscriptionId: sub.id,
+        fromPlan: { id: currentPlan.id, tier: currentPlan.tier },
+        toPlan: { id: targetPlan.id, tier: targetPlan.tier },
+        proration: serializeProration(proration),
+      },
+    });
 
     return {
       transition: { id: transition.id, state: 'COMPLETED' as const },
