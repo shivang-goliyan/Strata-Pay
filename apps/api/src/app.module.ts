@@ -8,6 +8,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
 import { BillingModule } from './billing/billing.module';
 import { AuditModule } from './audit/audit.module';
 import { WebhookModule } from './webhooks/webhook.module';
+import { AdminModule } from './admin/admin.module';
 import { validate } from './config/env.validation';
 
 @Module({
@@ -24,6 +25,7 @@ import { validate } from './config/env.validation';
     BillingModule,
     AuditModule,
     WebhookModule,
+    AdminModule,
   ],
 })
 export class AppModule {}
