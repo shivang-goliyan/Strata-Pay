@@ -198,4 +198,136 @@ export function fetchAdminMetrics() {
   }>('/admin/metrics')
 }
 
+// subscriptions
+export function fetchCurrentSubscription() {
+  return request<{
+    id: string
+    planId: string
+    status: string
+    currentPeriodStart: string
+    currentPeriodEnd: string
+    cancelAtPeriodEnd: boolean
+    plan: {
+      id: string; name: string; tier: string; priceMonthly: number
+      interval: string; features: Record<string, unknown>
+      maxUsers: number; maxApiKeys: number
+    }
+  }>('/subscriptions/current')
+}
+
+export function previewPlanChange(targetPlanId: string) {
+  return request<{
+    creditAmount: number
+    chargeAmount: number
+    netAmount: number
+    fromPlan: { id: string; name: string; priceMonthly: number }
+    toPlan: { id: string; name: string; priceMonthly: number }
+    prorationTimestamp: string
+  }>('/subscriptions/preview', { method: 'POST', body: { targetPlanId } })
+}
+
+export function changePlan(targetPlanId: string) {
+  return request<any>('/subscriptions/change', { method: 'POST', body: { targetPlanId } })
+}
+
+// invoices
+export function fetchInvoices() {
+  return request<{
+    id: string; stripeInvoiceId: string; amount: number; currency: string
+    status: string; invoiceUrl: string | null; paidAt: string | null; createdAt: string
+  }[]>('/invoices')
+}
+
+// current tenant
+export function fetchMyTenant() {
+  return request<{ id: string; name: string; slug: string; status: string }>('/tenant')
+}
+
+// team
+export function fetchTeamMembers() {
+  return request<{
+    id: string; email: string; role: string; status: string
+    lastLoginAt: string | null; createdAt: string
+  }[]>('/team')
+}
+
+export function inviteMember(email: string, role: string) {
+  return request<any>('/auth/invite', { method: 'POST', body: { email, role } })
+}
+
+export function updateMemberRole(userId: string, role: string) {
+  return request<any>(`/team/${userId}`, { method: 'PATCH', body: { role } })
+}
+
+export function removeMember(userId: string) {
+  return request<void>(`/team/${userId}`, { method: 'DELETE' })
+}
+
+// api keys
+export function fetchApiKeys() {
+  return request<{
+    id: string; name: string; prefix: string; lastFour: string
+    permissions: string[]; lastUsedAt: string | null
+    expiresAt: string | null; createdAt: string
+  }[]>('/api-keys')
+}
+
+export function createApiKey(body: { name: string; permissions?: string[]; expiresAt?: string }) {
+  return request<{ id: string; key: string; name: string; prefix: string; lastFour: string }>(
+    '/api-keys', { method: 'POST', body }
+  )
+}
+
+export function revokeApiKey(id: string) {
+  return request<void>(`/api-keys/${id}`, { method: 'DELETE' })
+}
+
+// webhooks
+export function fetchWebhooks() {
+  return request<{
+    id: string; url: string; events: string[]
+    isActive: boolean; createdAt: string
+  }[]>('/webhooks')
+}
+
+export function createWebhook(body: { url: string; events: string[] }) {
+  return request<{ id: string; url: string; events: string[]; secret: string }>(
+    '/webhooks', { method: 'POST', body }
+  )
+}
+
+export function deleteWebhook(id: string) {
+  return request<void>(`/webhooks/${id}`, { method: 'DELETE' })
+}
+
+export function fetchDeliveries(webhookId: string) {
+  return request<{
+    id: string; event: string; status: string; httpStatus: number | null
+    attempts: number; lastAttemptAt: string | null; createdAt: string
+  }[]>(`/webhooks/${webhookId}/deliveries`)
+}
+
+export function retryDelivery(webhookId: string, deliveryId: string) {
+  return request<{ queued: boolean }>(
+    `/webhooks/${webhookId}/deliveries/${deliveryId}/retry`, { method: 'POST' }
+  )
+}
+
+// audit
+export function fetchAuditLogs(params?: {
+  actorId?: string; action?: string; entityType?: string
+  from?: string; to?: string; page?: number; limit?: number
+}) {
+  return request<{
+    data: {
+      id: string; actorId: string | null; actorType: string
+      action: string; entityType: string; entityId: string
+      oldValues: Record<string, unknown> | null
+      newValues: Record<string, unknown> | null
+      metadata: Record<string, unknown>; timestamp: string
+    }[]
+    pagination: { page: number; limit: number; total: number; pages: number }
+  }>('/audit-logs', { params: params as Record<string, string | number | undefined> })
+}
+
 export { ApiError, getTokens, clearTokens }
