@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { Loader2, UserPlus, Trash2 } from 'lucide-react'
+import { Loader2, UserPlus, Trash2, Users } from 'lucide-react'
 import { fetchTeamMembers, inviteMember, updateMemberRole, removeMember, ApiError } from '@/lib/api'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from '@/lib/toast'
@@ -18,6 +18,7 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
 
 interface Member {
   id: string
@@ -134,15 +135,26 @@ export default function TeamPage() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow>
-                  <TableCell colSpan={isAdmin ? 4 : 3} className="text-center py-8 text-muted-foreground">
-                    Loading...
-                  </TableCell>
-                </TableRow>
+                [...Array(4)].map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell><Skeleton className="h-4 w-36" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                    {isAdmin && <TableCell><Skeleton className="h-4 w-8" /></TableCell>}
+                  </TableRow>
+                ))
               ) : members.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={isAdmin ? 4 : 3} className="text-center py-8 text-muted-foreground">
-                    No team members
+                  <TableCell colSpan={isAdmin ? 4 : 3}>
+                    <div className="flex flex-col items-center py-12 text-center">
+                      <Users className="h-10 w-10 text-muted-foreground/40 mb-3" />
+                      <p className="text-sm text-muted-foreground">No team members yet</p>
+                      {isAdmin && (
+                        <Button size="sm" className="mt-3" onClick={() => setInviteOpen(true)}>
+                          Invite your first member
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : (

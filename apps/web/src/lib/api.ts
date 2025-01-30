@@ -185,7 +185,6 @@ export function fetchPlans() {
   return request<any[]>('/plans')
 }
 
-// TODO: add admin metrics endpoint once backend exposes aggregate stats
 export function fetchAdminMetrics() {
   return request<{
     mrr: number

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { Loader2, Plus, Copy, Check, Trash2 } from 'lucide-react'
+import { Loader2, Plus, Copy, Check, Trash2, Key } from 'lucide-react'
 import { fetchApiKeys, createApiKey, revokeApiKey, ApiError } from '@/lib/api'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from '@/lib/toast'
@@ -15,6 +15,7 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
 
 interface ApiKey {
   id: string
@@ -151,15 +152,28 @@ export default function ApiKeysPage() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow>
-                  <TableCell colSpan={canWrite ? 6 : 5} className="text-center py-8 text-muted-foreground">
-                    Loading...
-                  </TableCell>
-                </TableRow>
+                [...Array(3)].map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                    {canWrite && <TableCell><Skeleton className="h-4 w-8" /></TableCell>}
+                  </TableRow>
+                ))
               ) : keys.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={canWrite ? 6 : 5} className="text-center py-8 text-muted-foreground">
-                    No API keys
+                  <TableCell colSpan={canWrite ? 6 : 5}>
+                    <div className="flex flex-col items-center py-12 text-center">
+                      <Key className="h-10 w-10 text-muted-foreground/40 mb-3" />
+                      <p className="text-sm text-muted-foreground">No API keys yet</p>
+                      {canWrite && (
+                        <Button size="sm" className="mt-3" onClick={() => setCreateOpen(true)}>
+                          Create your first key
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : (

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { Loader2, ArrowRight, Download, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Loader2, ArrowRight, Download, ChevronLeft, ChevronRight, CreditCard } from 'lucide-react'
 import {
   fetchCurrentSubscription, fetchPlans, fetchInvoices,
   previewPlanChange, changePlan, ApiError,
@@ -17,6 +17,7 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
 
 const statusVariant: Record<string, 'default' | 'secondary' | 'destructive'> = {
   ACTIVE: 'default',
@@ -121,7 +122,33 @@ export default function BillingPage() {
   )
 
   if (loading) {
-    return <p className="text-muted-foreground">Loading...</p>
+    return (
+      <div className="space-y-6">
+        <div><Skeleton className="h-7 w-24" /><Skeleton className="h-4 w-44 mt-2" /></div>
+        <Card>
+          <CardHeader className="pb-2"><Skeleton className="h-4 w-40" /></CardHeader>
+          <CardContent className="space-y-3">
+            <Skeleton className="h-8 w-28" />
+            <Skeleton className="h-4 w-52" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><Skeleton className="h-4 w-20" /></CardHeader>
+          <CardContent className="p-0">
+            <Table><TableBody>
+              {[...Array(4)].map((_, i) => (
+                <TableRow key={i}>
+                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-12" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-8 ml-auto" /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody></Table>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   return (
@@ -178,8 +205,11 @@ export default function BillingPage() {
             <TableBody>
               {pagedInvoices.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                    No invoices yet
+                  <TableCell colSpan={4}>
+                    <div className="flex flex-col items-center py-12 text-center">
+                      <CreditCard className="h-10 w-10 text-muted-foreground/40 mb-3" />
+                      <p className="text-sm text-muted-foreground">No invoices yet</p>
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : (

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2, Plus, Copy, Check, Trash2, ExternalLink } from 'lucide-react'
+import { Loader2, Plus, Copy, Check, Trash2, ExternalLink, Webhook } from 'lucide-react'
 import { fetchWebhooks, createWebhook, deleteWebhook, ApiError } from '@/lib/api'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from '@/lib/toast'
@@ -16,6 +16,7 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
 
 interface WebhookEndpoint {
   id: string
@@ -142,15 +143,27 @@ export default function WebhooksPage() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                    Loading...
-                  </TableCell>
-                </TableRow>
+                [...Array(3)].map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-28" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-14" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-12" /></TableCell>
+                  </TableRow>
+                ))
               ) : endpoints.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                    No webhook endpoints
+                  <TableCell colSpan={5}>
+                    <div className="flex flex-col items-center py-12 text-center">
+                      <Webhook className="h-10 w-10 text-muted-foreground/40 mb-3" />
+                      <p className="text-sm text-muted-foreground">No webhook endpoints yet</p>
+                      {canWrite && (
+                        <Button size="sm" className="mt-3" onClick={() => setCreateOpen(true)}>
+                          Add your first endpoint
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : (

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CreditCard, Users, Key, ArrowRight } from 'lucide-react'
 import { fetchCurrentSubscription } from '@/lib/api'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -33,7 +34,19 @@ export default function DashboardOverview() {
       </div>
 
       {loading ? (
-        <p className="text-muted-foreground">Loading...</p>
+        <Card>
+          <CardHeader><Skeleton className="h-4 w-32" /></CardHeader>
+          <CardContent className="flex items-center justify-between">
+            <div className="space-y-2">
+              <Skeleton className="h-8 w-24" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+            <div className="text-right space-y-2">
+              <Skeleton className="h-5 w-16" />
+              <Skeleton className="h-3 w-28" />
+            </div>
+          </CardContent>
+        </Card>
       ) : sub ? (
         <Card>
           <CardHeader>
