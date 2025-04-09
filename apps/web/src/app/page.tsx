@@ -1,6 +1,7 @@
 import Link from 'next/link'
-import { Layers, ArrowRight, FileText, TrendingUp, Globe } from 'lucide-react'
+import { ArrowRight, FileText, TrendingUp, Globe } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Logo } from '@/components/logo'
 
 function GridPattern() {
   return (
@@ -18,10 +19,7 @@ export default function Home() {
   return (
     <div className="relative flex min-h-screen flex-col bg-background">
       <header className="flex items-center justify-between px-6 py-6 lg:px-20 border-b bg-white/80 backdrop-blur-md sticky top-0 z-50">
-        <div className="flex items-center gap-2">
-          <Layers className="h-7 w-7 text-primary" />
-          <h2 className="text-xl font-extrabold tracking-tighter">StrataPay</h2>
-        </div>
+        <Logo className="h-9" />
         <nav className="hidden md:flex items-center gap-10">
           <a className="text-slate-600 text-sm font-semibold hover:text-primary transition-colors" href="#features">Features</a>
           <a className="text-slate-600 text-sm font-semibold hover:text-primary transition-colors" href="#pricing">Pricing</a>
@@ -142,9 +140,8 @@ export default function Home() {
 
       <footer className="border-t py-12 px-6 bg-white">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
-          <div className="flex items-center gap-2 opacity-50 grayscale">
-            <Layers className="h-5 w-5" />
-            <span className="font-extrabold tracking-tighter">StrataPay</span>
+          <div className="opacity-50 grayscale">
+            <Logo className="h-7" />
           </div>
           <div className="flex gap-8">
             <a className="text-slate-500 hover:text-primary text-sm font-medium" href="#">Privacy</a>
