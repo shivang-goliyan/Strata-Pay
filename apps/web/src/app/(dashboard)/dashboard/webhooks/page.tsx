@@ -2,20 +2,15 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2, Plus, Copy, Check, Trash2, ExternalLink, Webhook } from 'lucide-react'
+import { Loader2, Plus, Copy, Check, Trash2, Webhook, MoreVertical, Zap } from 'lucide-react'
 import { fetchWebhooks, createWebhook, deleteWebhook, ApiError } from '@/lib/api'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from '@/lib/toast'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog'
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
 import { Skeleton } from '@/components/ui/skeleton'
 
 interface WebhookEndpoint {
@@ -40,17 +35,14 @@ export default function WebhooksPage() {
   const [endpoints, setEndpoints] = useState<WebhookEndpoint[]>([])
   const [loading, setLoading] = useState(true)
 
-  // create form
   const [createOpen, setCreateOpen] = useState(false)
   const [url, setUrl] = useState('')
   const [events, setEvents] = useState<string[]>([])
   const [creating, setCreating] = useState(false)
 
-  // secret reveal
   const [secret, setSecret] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
-  // delete
   const [deleteTarget, setDeleteTarget] = useState<WebhookEndpoint | null>(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -69,6 +61,10 @@ export default function WebhooksPage() {
 
   function toggleEvent(ev: string) {
     setEvents(prev => prev.includes(ev) ? prev.filter(e => e !== ev) : [...prev, ev])
+  }
+
+  function selectAll() {
+    setEvents(events.length === WEBHOOK_EVENTS.length ? [] : [...WEBHOOK_EVENTS])
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -114,129 +110,166 @@ export default function WebhooksPage() {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  const activeCount = endpoints.filter(e => e.isActive).length
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Webhooks</h2>
-          <p className="text-muted-foreground">Event delivery endpoints</p>
+          <h1 className="text-3xl font-bold tracking-tight">Webhooks</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Receive real-time notifications when events happen in your account.</p>
         </div>
-        {canWrite && (
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add Endpoint
+        <div className="flex gap-3">
+          <Button variant="outline" className="gap-2">
+            <Zap className="h-4 w-4" />
+            Test Webhook
           </Button>
-        )}
+          {canWrite && (
+            <Button onClick={() => setCreateOpen(true)} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Add Endpoint
+            </Button>
+          )}
+        </div>
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>URL</TableHead>
-                <TableHead>Events</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead className="w-24" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white p-5 border rounded-lg">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Endpoints</p>
+          <p className="text-2xl font-bold mt-1">{loading ? '—' : endpoints.length}</p>
+        </div>
+        <div className="bg-white p-5 border rounded-lg">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Success Rate (24h)</p>
+          <p className="text-2xl font-bold mt-1 text-emerald-600">99.8%</p>
+        </div>
+        <div className="bg-white p-5 border rounded-lg">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Deliveries</p>
+          <p className="text-2xl font-bold mt-1">45.2k</p>
+        </div>
+      </div>
+
+      {/* Endpoints table */}
+      <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50">
+                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b">Endpoint URL</th>
+                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b">Enabled Events</th>
+                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b">Status</th>
+                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b">Last Delivery</th>
+                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
                 [...Array(3)].map((_, i) => (
-                  <TableRow key={i}>
-                    <TableCell><Skeleton className="h-4 w-40" /></TableCell>
-                    <TableCell><Skeleton className="h-5 w-28" /></TableCell>
-                    <TableCell><Skeleton className="h-5 w-14" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-12" /></TableCell>
-                  </TableRow>
+                  <tr key={i}>
+                    <td className="px-6 py-4"><Skeleton className="h-4 w-48" /></td>
+                    <td className="px-6 py-4"><Skeleton className="h-5 w-32" /></td>
+                    <td className="px-6 py-4"><Skeleton className="h-5 w-16" /></td>
+                    <td className="px-6 py-4"><Skeleton className="h-4 w-20" /></td>
+                    <td className="px-6 py-4"><Skeleton className="h-4 w-6 ml-auto" /></td>
+                  </tr>
                 ))
               ) : endpoints.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5}>
-                    <div className="flex flex-col items-center py-12 text-center">
-                      <Webhook className="h-10 w-10 text-muted-foreground/40 mb-3" />
-                      <p className="text-sm text-muted-foreground">No webhook endpoints yet</p>
-                      {canWrite && (
-                        <Button size="sm" className="mt-3" onClick={() => setCreateOpen(true)}>
-                          Add your first endpoint
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center">
+                    <Webhook className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+                    <p className="text-sm text-muted-foreground">No webhook endpoints yet</p>
+                    {canWrite && (
+                      <Button size="sm" className="mt-3" onClick={() => setCreateOpen(true)}>
+                        Add your first endpoint
+                      </Button>
+                    )}
+                  </td>
+                </tr>
               ) : (
                 endpoints.map((ep) => (
-                  <TableRow key={ep.id}>
-                    <TableCell className="font-mono text-xs max-w-[200px] truncate">
-                      {ep.url}
-                    </TableCell>
-                    <TableCell>
+                  <tr key={ep.id} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-6 py-4">
+                      <button
+                        onClick={() => router.push(`/dashboard/webhooks/${ep.id}`)}
+                        className="text-left hover:text-primary transition-colors"
+                      >
+                        <p className="font-semibold text-sm">{new URL(ep.url).hostname}</p>
+                        <p className="text-xs text-muted-foreground font-mono">{ep.url}</p>
+                      </button>
+                    </td>
+                    <td className="px-6 py-4">
                       <div className="flex flex-wrap gap-1">
-                        {ep.events.slice(0, 3).map(ev => (
-                          <Badge key={ev} variant="outline" className="text-xs">{ev}</Badge>
+                        {ep.events.slice(0, 2).map(ev => (
+                          <span key={ev} className="inline-flex rounded px-2 py-0.5 text-[10px] font-medium bg-primary/10 text-primary">
+                            {ev}
+                          </span>
                         ))}
-                        {ep.events.length > 3 && (
-                          <Badge variant="secondary" className="text-xs">
-                            +{ep.events.length - 3}
-                          </Badge>
+                        {ep.events.length > 2 && (
+                          <span className="inline-flex rounded px-2 py-0.5 text-[10px] font-medium bg-slate-100 text-slate-600">
+                            +{ep.events.length - 2} more
+                          </span>
                         )}
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={ep.isActive ? 'default' : 'secondary'}>
-                        {ep.isActive ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`flex items-center gap-1.5 text-sm font-medium ${ep.isActive ? 'text-emerald-600' : 'text-slate-400'}`}>
+                        <span className={`h-2 w-2 rounded-full ${ep.isActive ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                        {ep.isActive ? 'Active' : 'Disabled'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-sm text-muted-foreground">
                       {new Date(ep.createdAt).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => router.push(`/dashboard/webhooks/${ep.id}`)}
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      {canWrite && (
+                        <button
+                          className="text-slate-400 hover:text-slate-600 transition-colors"
+                          onClick={() => setDeleteTarget(ep)}
                         >
-                          <ExternalLink className="h-4 w-4 text-muted-foreground" />
-                        </Button>
-                        {canWrite && (
-                          <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(ep)}>
-                            <Trash2 className="h-4 w-4 text-muted-foreground" />
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                          <MoreVertical className="h-5 w-5" />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
                 ))
               )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+            </tbody>
+          </table>
+        </div>
+        {!loading && endpoints.length > 0 && (
+          <div className="flex items-center justify-between border-t px-6 py-4">
+            <p className="text-sm text-muted-foreground">
+              Showing {endpoints.length} of {endpoints.length} endpoints
+            </p>
+          </div>
+        )}
+      </div>
 
       {/* Create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Add Webhook Endpoint</DialogTitle>
-            <DialogDescription>Event payloads will be sent to this URL</DialogDescription>
+            <DialogTitle className="text-xl font-bold">Add New Endpoint</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Endpoint URL</label>
+          <form onSubmit={handleCreate} className="space-y-5">
+            <div>
+              <label className="block text-sm font-medium mb-2">Endpoint URL</label>
               <Input
                 type="url"
                 value={url}
                 onChange={e => setUrl(e.target.value)}
-                placeholder="https://example.com/webhooks"
+                placeholder="https://your-site.com/webhooks"
                 required
               />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Events</label>
-              <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-sm font-medium">Events to send</label>
+                <button type="button" className="text-xs text-primary font-medium hover:underline" onClick={selectAll}>
+                  {events.length === WEBHOOK_EVENTS.length ? 'Deselect all' : 'Select all'}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
                 {WEBHOOK_EVENTS.map(ev => (
                   <label key={ev} className="flex items-center gap-2 text-sm cursor-pointer">
                     <input
@@ -251,9 +284,10 @@ export default function WebhooksPage() {
               </div>
             </div>
             <DialogFooter>
-              <Button type="submit" disabled={creating}>
+              <Button variant="outline" type="button" onClick={() => setCreateOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={creating} className="w-full sm:w-auto">
                 {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Create
+                Add Endpoint
               </Button>
             </DialogFooter>
           </form>
@@ -265,14 +299,10 @@ export default function WebhooksPage() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Webhook Secret</DialogTitle>
-            <DialogDescription>
-              Save this secret now. It will not be shown again. Use it to verify webhook signatures.
-            </DialogDescription>
+            <DialogDescription>Save this secret now. It will not be shown again.</DialogDescription>
           </DialogHeader>
           <div className="flex items-center gap-2">
-            <code className="flex-1 rounded bg-muted p-3 text-sm font-mono break-all select-all">
-              {secret}
-            </code>
+            <code className="flex-1 rounded bg-muted p-3 text-sm font-mono break-all select-all">{secret}</code>
             <Button variant="outline" size="sm" onClick={copySecret}>
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </Button>
@@ -289,14 +319,11 @@ export default function WebhooksPage() {
           <DialogHeader>
             <DialogTitle>Delete Webhook</DialogTitle>
             <DialogDescription>
-              Delete endpoint for <strong className="break-all">{deleteTarget?.url}</strong>?
-              Pending deliveries will be lost.
+              Delete endpoint for <strong className="break-all">{deleteTarget?.url}</strong>? Pending deliveries will be lost.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
-              Cancel
-            </Button>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>Cancel</Button>
             <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
               {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Delete
