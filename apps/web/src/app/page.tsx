@@ -73,17 +73,68 @@ export default function Home() {
                   </div>
                   <div className="mx-auto text-[10px] font-bold text-slate-400 uppercase tracking-widest">Billing Dashboard</div>
                 </div>
-                <div className="p-8 space-y-6">
-                  <div className="h-8 bg-slate-100 rounded w-1/3" />
-                  <div className="grid grid-cols-3 gap-4">
-                    <div className="h-24 bg-primary/5 rounded border border-primary/10" />
-                    <div className="h-24 bg-slate-50 rounded" />
-                    <div className="h-24 bg-slate-50 rounded" />
+                <div className="p-6 space-y-5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-bold text-slate-800">Monthly Revenue</p>
+                    <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">+12.4%</span>
                   </div>
-                  <div className="space-y-3">
-                    <div className="h-4 bg-slate-100 rounded w-full" />
-                    <div className="h-4 bg-slate-100 rounded w-5/6" />
-                    <div className="h-4 bg-slate-100 rounded w-4/6" />
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="rounded-lg border border-primary/15 bg-primary/5 p-3">
+                      <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">MRR</p>
+                      <p className="text-lg font-bold text-slate-900 mt-0.5">$42.5k</p>
+                    </div>
+                    <div className="rounded-lg border bg-slate-50 p-3">
+                      <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Tenants</p>
+                      <p className="text-lg font-bold text-slate-900 mt-0.5">1,284</p>
+                    </div>
+                    <div className="rounded-lg border bg-slate-50 p-3">
+                      <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Churn</p>
+                      <p className="text-lg font-bold text-slate-900 mt-0.5">0.8%</p>
+                    </div>
+                  </div>
+                  {/* Mini chart */}
+                  <div className="pt-1">
+                    <svg viewBox="0 0 400 80" className="w-full h-16" preserveAspectRatio="none">
+                      <path d="M0,60 C40,55 60,50 100,42 C140,34 160,38 200,30 C240,22 280,18 320,14 C360,10 380,6 400,4" fill="none" stroke="hsl(243 75% 59%)" strokeWidth="2.5" strokeLinecap="round" />
+                      <path d="M0,60 C40,55 60,50 100,42 C140,34 160,38 200,30 C240,22 280,18 320,14 C360,10 380,6 400,4 L400,80 L0,80 Z" fill="hsl(243 75% 59% / 0.06)" />
+                    </svg>
+                    <div className="flex justify-between text-[9px] font-semibold text-slate-400 uppercase tracking-wider mt-1 px-0.5">
+                      <span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span>
+                    </div>
+                  </div>
+                  {/* Recent invoices */}
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Recent Invoices</p>
+                    <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                      <div className="flex items-center gap-2">
+                        <div className="h-5 w-5 rounded bg-slate-100 flex items-center justify-center text-[8px] font-bold text-slate-500">AC</div>
+                        <span className="text-xs font-medium text-slate-700">Acme Corp</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Paid</span>
+                        <span className="text-xs font-semibold text-slate-800">$499.00</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                      <div className="flex items-center gap-2">
+                        <div className="h-5 w-5 rounded bg-primary/10 flex items-center justify-center text-[8px] font-bold text-primary">GX</div>
+                        <span className="text-xs font-medium text-slate-700">Globex Inc.</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Paid</span>
+                        <span className="text-xs font-semibold text-slate-800">$199.00</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <div className="flex items-center gap-2">
+                        <div className="h-5 w-5 rounded bg-amber-50 flex items-center justify-center text-[8px] font-bold text-amber-600">CS</div>
+                        <span className="text-xs font-medium text-slate-700">Cool Startup</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">Pending</span>
+                        <span className="text-xs font-semibold text-slate-800">$49.00</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
