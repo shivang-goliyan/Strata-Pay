@@ -1,18 +1,49 @@
 # StrataPay
 
-StrataPay solves the two hardest problems in SaaS infrastructure: **multi-tenant data isolation that actually scales**, and **proration math that doesn't silently eat money**.
+**Production-grade multi-tenant billing platform** with hybrid data isolation, deterministic proration, and a full enterprise dashboard — built from scratch with NestJS, Next.js 14, PostgreSQL, and Stripe.
 
-Most billing platforms treat multi-tenancy as an afterthought — bolt on some `WHERE tenant_id = ?` clauses and call it done. StrataPay takes a different approach: hybrid isolation with schema-level routing, where small tenants share a schema (protected by PostgreSQL RLS) and enterprise tenants get their own schema, transparently switched via `search_path` at the connection level. No query params, no middleware hacks, no leaky abstractions.
+![Landing Page](docs/screenshots/landing-page.png)
 
-The proration engine is equally opinionated. Instead of trusting Stripe's black-box proration, we compute credit/charge amounts ourselves using `decimal.js`, record every cent in a PlanTransition audit trail, and then tell Stripe "charge exactly this, don't prorate." The result: billing displays that match invoices that match bank statements.
+---
 
-## What makes this interesting
+## Why This Exists
 
-- **Hybrid tenant isolation** — RLS for shared tenants, `SET LOCAL search_path` for dedicated schemas. Same Prisma client, same connection pool, different isolation guarantees. See [docs/MULTI_TENANCY.md](docs/MULTI_TENANCY.md).
-- **Deterministic proration** — all money math is `decimal.js` with `ROUND_HALF_UP`. Credit and charge are rounded independently, then composed. No floating point anywhere in the money path. See [docs/BILLING_ENGINE.md](docs/BILLING_ENGINE.md).
-- **Stripe-first atomicity** — plan changes hit Stripe before the DB. If Stripe fails, nothing happened. If DB fails after Stripe, we revert the Stripe subscription and mark the transition `ROLLED_BACK`.
-- **Webhook delivery with DLQ** — tenants register endpoints, events are delivered with exponential backoff. Failed deliveries land in a dead letter queue for retry.
-- **Full audit trail** — every mutation is logged with actor, old/new values, entity context. The interceptor captures it automatically.
+Every SaaS billing tool I've used gets the hard stuff wrong. They slap `WHERE tenant_id = ?` on queries and call it "multi-tenancy." They delegate proration to Stripe's black box and hope the numbers match. They treat webhook delivery as fire-and-forget.
+
+StrataPay is the platform I wanted to exist:
+
+- **Real tenant isolation** — not just a column filter. Small tenants share a PostgreSQL schema with RLS enforcement. Enterprise tenants get their own schema, switched at the connection level via `search_path`. Same ORM, same pool, different isolation guarantees.
+- **Proration you can verify** — every cent is computed with `decimal.js` (ROUND_HALF_UP), recorded in a PlanTransition audit trail, then sent to Stripe as a fixed amount. The preview in the UI matches the invoice. Always.
+- **Webhook delivery that doesn't drop events** — exponential backoff, dead letter queue, per-endpoint delivery logs with one-click retry.
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/dashboard.png" alt="Enterprise Dashboard" />
+      <p align="center"><strong>Tenant Dashboard</strong> — Subscription status, quick links, real-time stats with trend indicators</p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/admin-tenants.png" alt="Super Admin — Tenant Management" />
+      <p align="center"><strong>Super Admin Portal</strong> — Manage tenants, isolation modes, filter by status</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/api-keys.png" alt="API Keys Management" />
+      <p align="center"><strong>API Keys</strong> — Scoped permissions, usage tracking, security scoring</p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/login.png" alt="Authentication" />
+      <p align="center"><strong>Auth</strong> — JWT + OAuth (Google, GitHub), role-based access control</p>
+    </td>
+  </tr>
+</table>
+
+---
 
 ## Architecture
 
@@ -46,92 +77,176 @@ The proration engine is equally opinionated. Instead of trusting Stripe's black-
    └────────────┘ └──────────┘ └──────────┘
 ```
 
-## Quick start
+---
+
+## Tech Stack
+
+| Layer | Technology | Rationale |
+|-------|-----------|-----------|
+| **Backend** | NestJS + TypeScript (strict) | Decorators + DI make multi-tenancy middleware clean |
+| **ORM** | Prisma | Type-safe queries & migrations, raw SQL only for RLS policies |
+| **Database** | PostgreSQL 16 | RLS, schema namespacing, `search_path` — the multi-tenancy trifecta |
+| **Queue** | Redis 7 + BullMQ | Webhook retries, event dedup, tenant cache |
+| **Payments** | Stripe | Subscription lifecycle, but we own the proration math |
+| **Frontend** | Next.js 14 + shadcn/ui + Tailwind | App Router route groups, server components where possible |
+| **Infra** | Docker Compose + GitHub Actions CI | Single command to spin up the full stack |
+
+---
+
+## Core Features
+
+### Multi-Tenant Data Isolation
+Two isolation modes running side-by-side on one PostgreSQL instance:
+
+- **Shared (RLS)** — tenants share tables, isolated by row-level security policies. Zero overhead per tenant.
+- **Dedicated (Schema)** — enterprise tenants get their own Postgres schema. Tenant context set via `SET LOCAL search_path` at connection level — not query params, not middleware hacks.
+- **Live migration** — promote any tenant from shared → dedicated without downtime. Background job copies data, swaps the routing entry, verifies row counts.
+
+→ [Deep dive: docs/MULTI_TENANCY.md](docs/MULTI_TENANCY.md)
+
+### Deterministic Proration Engine
+- All money math uses `decimal.js` with explicit rounding — no IEEE 754 floats in the money path
+- Credit (unused days on old plan) and charge (remaining days on new plan) rounded independently
+- Every plan change writes a `PlanTransition` record with the full formula breakdown
+- UI preview shows the exact amount before the user confirms
+- Stripe is told "charge this exact amount" — we don't use their proration
+
+→ [Deep dive: docs/BILLING_ENGINE.md](docs/BILLING_ENGINE.md)
+
+### Webhook System
+- Tenant-scoped endpoint registration with secret signing keys
+- Event delivery with exponential backoff (1m → 2m → 4m → 8m → dead letter)
+- Full delivery log per endpoint with HTTP status codes and response times
+- One-click retry from the dashboard for failed/dead-letter deliveries
+
+### Audit Trail
+- Every create/update/delete is captured by a NestJS interceptor
+- Stores actor, entity, old values, new values, IP, user agent
+- Expandable diff view in the dashboard with dark-themed JSON blocks
+- Filterable by action type, entity type, and date range
+
+### API Key Management
+- Scoped permissions (billing:read, billing:write, team:read, etc.)
+- Key prefix + last four visible, full key shown once on creation
+- Expiration dates, usage tracking, security scoring
+- One-click revocation with immediate effect
+
+---
+
+## Quick Start
 
 ```bash
 git clone <repo-url> && cd stratapay
 npm install
 
-# start infra
+# start infrastructure
 docker-compose up -d postgres redis
 
-# setup db
+# setup database
 cp .env.example .env
 npx prisma migrate dev --schema=apps/api/prisma/schema.prisma
 npx prisma db seed --schema=apps/api/prisma/schema.prisma
 
 # run both apps
-npm run dev:api   # localhost:4000
-npm run dev:web   # localhost:3000
+npm run dev:api   # → localhost:4000
+npm run dev:web   # → localhost:3000
 ```
 
-Or just `docker-compose up` for the full stack.
+Or just `docker-compose up` for everything at once.
 
-## Demo walkthrough
+---
 
-1. **Login as super admin** → `admin@stratapay.dev` / `password123`
-2. Browse the admin console — 3 tenants on different plans, MRR chart, plan distribution
-3. **Login as Acme admin** → `admin@acme.com` / `password123`
-4. Check Billing — Starter plan at $29/mo, 3 invoices (Jan paid, Feb paid, Mar open)
-5. Click **Change Plan** → select Pro → see proration preview (credit for unused Starter days, charge for Pro)
-6. Confirm — subscription updates, toast notification, billing reflects the change
-7. Check Webhooks — endpoint with delivery history, one failed delivery you can retry
-8. Check Audit Log — creation events, Stripe webhook updates, expandable JSON diffs
+## Demo Walkthrough
 
-## Stack
+### As Super Admin (`admin@stratapay.dev`)
+1. Log in → Admin portal with dark sidebar, tenant management view
+2. Browse all tenants — filter by status, isolation mode, search by name/slug
+3. Click into a tenant → see subscription details, user list, isolation upgrade option
+4. Check Metrics → MRR trend chart, plan distribution, new vs churned tenants
 
-| Layer | Choice | Why |
-|-------|--------|-----|
-| Backend | NestJS + TypeScript (strict) | Decorators + DI make multi-tenancy middleware clean |
-| ORM | Prisma | Type-safe queries, migration system, but raw SQL for RLS |
-| Database | PostgreSQL 16 | RLS, schemas, `search_path` — the multi-tenancy trifecta |
-| Cache/Queue | Redis 7 + BullMQ | Event dedup, tenant cache, webhook retry queues |
-| Payments | Stripe | Subscription lifecycle, but we own the proration math |
-| Frontend | Next.js 14 + shadcn/ui | App Router for route groups, Tailwind for speed |
-| Infra | Docker + GitHub Actions | One `docker-compose up` for the full stack |
+### As Tenant Admin (`cto@globex.com` — Enterprise plan)
+1. Log in → Dashboard with subscription card, quick links, usage stats
+2. Billing → Current plan, invoices with status badges, payment method management
+3. Team → Invite members, change roles, remove users
+4. API Keys → Create scoped keys, track usage, revoke instantly
+5. Webhooks → Register endpoints, view delivery logs, retry failed deliveries
+6. Audit Log → Expandable entries with JSON diffs, metadata, filters
 
-## Project structure
+### As Free Tier (`founder@coolstartup.io`)
+1. Same dashboard, usage bar shows current consumption against plan limits
+2. "Upgrade Plan" CTA visible in sidebar and billing page
+
+> All demo accounts use password: `password123`
+
+---
+
+## Project Structure
 
 ```
 stratapay/
 ├── apps/
-│   ├── api/          # NestJS — auth, tenancy, billing, webhooks, audit
-│   └── web/          # Next.js — admin console + tenant dashboard
+│   ├── api/                 # NestJS backend
+│   │   ├── src/
+│   │   │   ├── auth/        # JWT, RBAC, guards
+│   │   │   ├── tenancy/     # Schema router, RLS, context propagation
+│   │   │   ├── billing/     # Proration engine, Stripe integration
+│   │   │   ├── webhooks/    # Endpoint mgmt, delivery, dead letter queue
+│   │   │   └── audit/       # Interceptor-based logging
+│   │   └── prisma/          # Schema, migrations, seed
+│   └── web/                 # Next.js 14 frontend
+│       └── src/
+│           ├── app/
+│           │   ├── (auth)/       # Login, registration
+│           │   ├── (dashboard)/  # Tenant-facing pages
+│           │   └── (admin)/      # Super admin portal
+│           ├── components/ui/    # shadcn/ui primitives
+│           └── lib/              # API client, auth hooks, utils
 ├── packages/
-│   └── shared/       # Types, constants, validation schemas
-├── docs/             # Architecture decisions & design docs
-│   ├── MULTI_TENANCY.md   # Isolation modes, RLS, search_path routing
-│   ├── BILLING_ENGINE.md  # Proration formula, state machine, edge cases
-│   ├── DB_SCHEMA.md       # Full schema with indexes and constraints
-│   └── ...
-└── docker-compose.yml
+│   └── shared/              # Cross-app types, constants, validation
+├── docs/                    # Architecture & design decisions
+│   ├── MULTI_TENANCY.md     # Isolation modes, RLS policies, routing
+│   ├── BILLING_ENGINE.md    # Proration math, state machine, edge cases
+│   ├── DB_SCHEMA.md         # Full schema with indexes
+│   └── API_SPEC.md          # REST endpoints
+├── docker-compose.yml
+└── .github/workflows/ci.yml
 ```
 
-## Seed accounts
+---
+
+## Design Decisions
+
+| Decision | What I chose | Why |
+|----------|-------------|-----|
+| Tenant isolation | `search_path` at connection level | Impossible to forget isolation in a new method — it's baked into the connection |
+| Proration | Own engine over Stripe's | Stripe's proration is a black box with edge cases around trials and rounding. I needed the UI preview to match the charge exactly |
+| Transaction atomicity | Stripe-first, then DB | If payment fails, nothing changes. Reverse (DB-first) risks showing a plan nobody's paying for |
+| Context propagation | `AsyncLocalStorage` | Tenant context set once in middleware, available everywhere in the call chain without passing it through 15 function signatures |
+| Frontend routing | Next.js route groups | `(auth)`, `(dashboard)`, `(admin)` each get their own layout without URL nesting |
+
+---
+
+## Seed Accounts
 
 | Email | Role | Tenant | Plan |
 |-------|------|--------|------|
-| admin@stratapay.dev | Super Admin | Platform | — |
-| admin@acme.com | Tenant Admin | Acme Corp | Starter ($29/mo) |
-| dev@acme.com | Member | Acme Corp | — |
-| cto@globex.com | Tenant Admin | Globex Corp | Enterprise ($299/mo, dedicated) |
-| founder@coolstartup.io | Tenant Admin | Cool Startup | Free |
+| `admin@stratapay.dev` | Super Admin | Platform | — |
+| `admin@acme.com` | Tenant Admin | Acme Corp | Starter ($29/mo) |
+| `dev@acme.com` | Member | Acme Corp | — |
+| `cto@globex.com` | Tenant Admin | Globex Corp | Enterprise ($299/mo, dedicated) |
+| `founder@coolstartup.io` | Tenant Admin | Cool Startup | Free |
 
-All passwords: `password123`
-
-## Key design decisions
-
-- **search_path over query params** — tenant context is set at the connection level, not sprinkled through every query. This makes it impossible to forget tenant isolation in a new service method. [More →](docs/MULTI_TENANCY.md)
-- **Own proration over Stripe's** — Stripe's proration is a black box with edge cases around trials, schedules, and rounding. We compute it ourselves so the UI preview matches the actual charge exactly. [More →](docs/BILLING_ENGINE.md)
-- **Stripe-first atomicity** — if the payment fails, nothing changes. The reverse (DB-first) risks showing a plan the customer isn't paying for.
-- **AsyncLocalStorage for tx propagation** — the tenant context interceptor starts a Prisma transaction and stores it in ALS. Any service in the call chain gets the scoped client via `prisma.$tenant`.
+---
 
 ## Known Issues / Roadmap
 
 - [ ] DDL propagation to dedicated schemas is manual — need to hook into Prisma's migration lifecycle or use `pg_cron`
-- [ ] Expired `ProcessedStripeEvent` rows accumulate — need a cleanup job
-- [ ] No email transport wired up — magic link tokens log to console in dev
-- [ ] WebhookDelivery table lacks `tenantId` column — RLS policy references it but it doesn't exist on that table (dedicated schemas sidestep this)
+- [ ] Expired `ProcessedStripeEvent` rows accumulate — need a cleanup cron
+- [ ] No email transport wired up yet — magic link tokens log to console in dev
+- [ ] Webhook delivery table lacks `tenantId` column — dedicated schemas sidestep this but shared schema needs it
+- [ ] Rate limiting on API key endpoints not implemented yet
+
+---
 
 ## License
 
