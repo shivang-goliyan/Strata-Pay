@@ -1,6 +1,6 @@
 # StrataPay
 
-**Production-grade multi-tenant billing platform** with hybrid data isolation, deterministic proration, and a full enterprise dashboard — built from scratch with NestJS, Next.js 14, PostgreSQL, and Stripe.
+**Multi-tenant billing platform** with hybrid data isolation, deterministic proration, and a full enterprise dashboard — built from scratch with NestJS, Next.js 14, PostgreSQL, and Stripe.
 
 ![Landing Page](docs/screenshots/landing-page.png)
 
@@ -102,16 +102,12 @@ Two isolation modes running side-by-side on one PostgreSQL instance:
 - **Dedicated (Schema)** — enterprise tenants get their own Postgres schema. Tenant context set via `SET LOCAL search_path` at connection level — not query params, not middleware hacks.
 - **Live migration** — promote any tenant from shared → dedicated without downtime. Background job copies data, swaps the routing entry, verifies row counts.
 
-→ [Deep dive: docs/MULTI_TENANCY.md](docs/MULTI_TENANCY.md)
-
 ### Deterministic Proration Engine
 - All money math uses `decimal.js` with explicit rounding — no IEEE 754 floats in the money path
 - Credit (unused days on old plan) and charge (remaining days on new plan) rounded independently
 - Every plan change writes a `PlanTransition` record with the full formula breakdown
 - UI preview shows the exact amount before the user confirms
 - Stripe is told "charge this exact amount" — we don't use their proration
-
-→ [Deep dive: docs/BILLING_ENGINE.md](docs/BILLING_ENGINE.md)
 
 ### Webhook System
 - Tenant-scoped endpoint registration with secret signing keys
@@ -203,11 +199,7 @@ stratapay/
 │           └── lib/              # API client, auth hooks, utils
 ├── packages/
 │   └── shared/              # Cross-app types, constants, validation
-├── docs/                    # Architecture & design decisions
-│   ├── MULTI_TENANCY.md     # Isolation modes, RLS policies, routing
-│   ├── BILLING_ENGINE.md    # Proration math, state machine, edge cases
-│   ├── DB_SCHEMA.md         # Full schema with indexes
-│   └── API_SPEC.md          # REST endpoints
+├── docs/                    # Screenshots
 ├── docker-compose.yml
 └── .github/workflows/ci.yml
 ```
